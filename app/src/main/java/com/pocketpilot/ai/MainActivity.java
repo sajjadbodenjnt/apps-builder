@@ -25,8 +25,10 @@ public class MainActivity extends Activity {
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private LinearLayout root, messages;
     private EditText input, endpoint, address;
-    private TextView status, pageStatus, imageStatus;    private EditText agentTask;
+    private TextView status, pageStatus, imageStatus;
+    private EditText agentTask;
     private boolean agentRunning=false;
+    private String modelId="";
     private Button send;
     private ScrollView chatScroll;
     private WebView browser;
@@ -100,11 +102,11 @@ public class MainActivity extends Activity {
         if(body!=null){c.setDoOutput(true);c.setRequestProperty("Content-Type","application/json");try(OutputStream o=c.getOutputStream()){o.write(body.toString().getBytes(StandardCharsets.UTF_8));}}
         int code=c.getResponseCode();InputStream stream=code>=200&&code<300?c.getInputStream():c.getErrorStream();ByteArrayOutputStream out=new ByteArrayOutputStream();byte[] buf=new byte[4096];int n;while((n=stream.read(buf))!=-1)out.write(buf,0,n);String result=out.toString("UTF-8");c.disconnect();if(code<200||code>=300)throw new Exception("HTTP "+code+": "+result);return new JSONObject(result);
     }
-    private void testConnection(){status.setText("Checking…");io.execute(()->{try{JSONObject m=request("/v1/models",null);runOnUiThread(()->status.setText("Connected ✓"));}catch(Exception e){runOnUiThread(()->status.setText("Offline: "+e.getMessage()));}});}
+    private void testConnection(){status.setText("Checking…");io.execute(()->{try{JSONObject m=request("/v1/models",null); JSONArray data=m.optJSONArray("data"); if(data!=null&&data.length()>0)modelId=data.getJSONObject(0).optString("id",""); runOnUiThread(()->status.setText("Connected ✓"+(modelId.isEmpty()?"":" · "+modelId)));}catch(Exception e){runOnUiThread(()->status.setText("Offline: "+e.getMessage()));}});}
     private void ask(String prompt){
         try{
             history.put(new JSONObject().put("role","user").put("content",prompt));
-            JSONObject payload=new JSONObject().put("model","local-model").put("messages",history).put("temperature",0.45).put("max_tokens",700);
+            JSONObject payload=new JSONObject().put("model",modelId.isEmpty()?"local-model":modelId).put("messages",history).put("temperature",0.45).put("max_tokens",700);
             JSONObject result=request("/v1/chat/completions",payload);
             String answer=result.getJSONArray("choices").getJSONObject(0).getJSONObject("message").optString("content","No answer");
             history.put(new JSONObject().put("role","assistant").put("content",answer));
