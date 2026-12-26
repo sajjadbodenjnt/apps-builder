@@ -4,6 +4,9 @@ import android.app.Activity;
 import android.os.Bundle;
 import android.graphics.Color;
 import android.graphics.Typeface;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import com.googlecode.tesseract.android.TessBaseAPI;
 import android.net.Uri;
 import android.content.Intent;
 import android.view.Gravity;
@@ -69,11 +72,12 @@ public class MainActivity extends Activity {
         chatScroll=new ScrollView(this); messages=new LinearLayout(this); messages.setOrientation(1); messages.setPadding(dp(2),dp(9),dp(2),dp(9)); chatScroll.addView(messages);
         chatPanel.addView(chatScroll,new LinearLayout.LayoutParams(-1,0,1));
         bubble("Welcome! Start llama.cpp in Termux, test the connection, then chat. Use the Browser tab to open a page and ask AI to summarize its visible text.",false);
-        LinearLayout tools=horizontal(); Button attach=button("ATTACH IMAGE"); tools.addView(attach); imageStatus=label("No image selected",11,Color.LTGRAY); imageStatus.setPadding(dp(6),0,0,0); tools.addView(imageStatus); chatPanel.addView(tools);
+        LinearLayout tools=horizontal(); Button attach=button("ATTACH IMAGE"); Button ocr=button("READ TEXT"); tools.addView(attach); tools.addView(ocr); imageStatus=label("No image selected",11,Color.LTGRAY); imageStatus.setPadding(dp(6),0,0,0); tools.addView(imageStatus); chatPanel.addView(tools);
         attach.setOnClickListener(v->{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.setType("image/*");i.addCategory(Intent.CATEGORY_OPENABLE);startActivityForResult(i,PICK_IMAGE);});
+        ocr.setOnClickListener(v->runOcr());
         LinearLayout composer=horizontal(); input=new EditText(this); input.setHint("Ask your local AI…"); input.setTextColor(Color.WHITE); input.setHintTextColor(Color.GRAY); composer.addView(input,new LinearLayout.LayoutParams(0,dp(54),1));
         send=button("SEND"); composer.addView(send); chatPanel.addView(composer); send.setOnClickListener(v->sendMessage(null));
-        TextView note=label("Image picker stores a local attachment; visual understanding needs a vision-capable model/server.",10,Color.GRAY); chatPanel.addView(note);
+        TextView note=label("Offline OCR: read Bengali + English text from an attached image. AI vision requires a vision model.",10,Color.GRAY); chatPanel.addView(note);
     }
     private void buildBrowser() {
         browserPanel=new LinearLayout(this); browserPanel.setOrientation(1);
@@ -86,8 +90,7 @@ public class MainActivity extends Activity {
         Button runAgent=button("RUN AI"); Button stopAgent=button("STOP"); agentBar.addView(runAgent); agentBar.addView(stopAgent); browserPanel.addView(agentBar);
         runAgent.setOnClickListener(v->{String task=agentTask.getText().toString().trim();if(task.isEmpty()){pageStatus.setText("Enter a task first");return;}agentRunning=true;pageStatus.setText("AI agent starting…");agentStep(task,0);});
         stopAgent.setOnClickListener(v->{agentRunning=false;pageStatus.setText("Agent stopped by user");});
-        pageStatus=label("Ready to browse",11,Color.LTGRAY); browserPanel.addView(pageStatus);
-        browser=new WebView(this); browser.getSettings().setJavaScriptEnabled(true); browser.getSettings().setDomStorageEnabled(true); browser.setWebViewClient(new WebViewClient(){@Override public void onPageFinished(WebView v,String url){pageStatus.setText("Loaded: "+url);address.setText(url);}}); browser.setWebChromeClient(new WebChromeClient());
+        pageStatus=label("Ready to browse",11,Color.LTGRAY); browserPanel.addView(pageStatus);        browser=new WebView(this); browser.getSettings().setJavaScriptEnabled(true); browser.getSettings().setDomStorageEnabled(true); browser.setWebViewClient(new WebViewClient(){@Override public void onPageFinished(WebView v,String url){pageStatus.setText("Loaded: "+url);address.setText(url);}}); browser.setWebChromeClient(new WebChromeClient());
         browserPanel.addView(browser,new LinearLayout.LayoutParams(-1,0,1));
         go.setOnClickListener(v->navigate()); address.setOnEditorActionListener((v,a,e)->{navigate();return true;});
         back.setOnClickListener(v->{if(browser.canGoBack())browser.goBack();}); forward.setOnClickListener(v->{if(browser.canGoForward())browser.goForward();}); reload.setOnClickListener(v->browser.reload());
@@ -95,7 +98,44 @@ public class MainActivity extends Activity {
     }
     private void navigate(){String u=address.getText().toString().trim();if(u.isEmpty())return;if(!u.matches("(?i)^https?://.*"))u="https://"+u;browser.loadUrl(u);}
     @Override public void onBackPressed(){if(browserPanel!=null&&browserPanel.getVisibility()==View.VISIBLE&&browser.canGoBack()){browser.goBack();return;}super.onBackPressed();}
-    @Override protected void onActivityResult(int request,int result,Intent data){super.onActivityResult(request,result,data);if(request==PICK_IMAGE&&result==RESULT_OK&&data!=null){selectedImage=data.getData();imageStatus.setText("Image attached ✓");bubble("Image selected on device: "+selectedImage.getLastPathSegment()+". This text-only model endpoint cannot inspect image pixels yet.",false);}}
+    @Override protected void onActivityResult(int request,int result,Intent data){super.onActivityResult(request,result,data);if(request==PICK_IMAGE&&result==RESULT_OK&&data!=null){selectedImage=data.getData();imageStatus.setText("Image attached ✓");bubble("Image selected. Tap READ TEXT to extract Bengali/English writing offline.",false);}}
+    private void runOcr(){
+        if(selectedImage==null){bubble("আগে ATTACH IMAGE দিয়ে ছবি নির্বাচন করুন।",false);return;}
+        imageStatus.setText("Reading text…");
+        io.execute(()->{
+            TessBaseAPI tess=null;
+            try{
+                File baseDir=new File(getFilesDir(),"tesseract");
+                File dataDir=new File(baseDir,"tessdata");
+                if(!dataDir.exists()&&!dataDir.mkdirs())throw new Exception("Cannot create OCR data folder");
+                for(String lang:new String[]{"eng","ben"}){
+                    File target=new File(dataDir,lang+".traineddata");
+                    if(!target.exists()){
+                        try(InputStream in=getAssets().open("tessdata/"+lang+".traineddata");OutputStream out=new FileOutputStream(target)){
+                            byte[] buf=new byte[8192];int n;while((n=in.read(buf))>0)out.write(buf,0,n);
+                        }
+                    }
+                }
+                Bitmap bitmap;
+                try(InputStream in=getContentResolver().openInputStream(selectedImage)){bitmap=BitmapFactory.decodeStream(in);}
+                if(bitmap==null)throw new Exception("Cannot decode selected image");
+                tess=new TessBaseAPI();
+                if(!tess.init(baseDir.getAbsolutePath(),"eng+ben"))throw new Exception("OCR engine initialization failed");
+                tess.setImage(bitmap);
+                String result=tess.getUTF8Text();
+                tess.end();tess=null;bitmap.recycle();
+                final String text=result==null?"":result.trim();
+                runOnUiThread(()->{
+                    imageStatus.setText("OCR complete ✓");
+                    if(text.isEmpty())bubble("No readable text found in this image.",false);
+                    else bubble("📝 Extracted text (Bengali + English):\\n"+text,false);
+                });
+            }catch(Exception e){
+                if(tess!=null)tess.end();
+                runOnUiThread(()->{imageStatus.setText("OCR failed");bubble("OCR error: "+e.getMessage(),false);});
+            }
+        });
+    }
     private String base(){String s=endpoint.getText().toString().trim();while(s.endsWith("/"))s=s.substring(0,s.length()-1);return s;}
     private JSONObject request(String path,JSONObject body)throws Exception{
         HttpURLConnection c=(HttpURLConnection)new URL(base()+path).openConnection();c.setConnectTimeout(12000);c.setReadTimeout(120000);c.setRequestMethod(body==null?"GET":"POST");
