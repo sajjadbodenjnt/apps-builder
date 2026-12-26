@@ -78,6 +78,12 @@ public class MainActivity extends Activity {
         LinearLayout nav=horizontal(); address=new EditText(this); address.setSingleLine(true); address.setText("https://www.google.com"); address.setTextColor(Color.WHITE); address.setHintTextColor(Color.GRAY); nav.addView(address,new LinearLayout.LayoutParams(0,dp(50),1));
         Button go=button("GO"); nav.addView(go); browserPanel.addView(nav);
         LinearLayout controls=horizontal(); Button back=button("BACK"),forward=button("NEXT"),reload=button("RELOAD"),summarize=button("SUMMARIZE"); controls.addView(back);controls.addView(forward);controls.addView(reload);controls.addView(summarize);browserPanel.addView(controls);
+        LinearLayout agentBar=horizontal();
+        agentTask=new EditText(this); agentTask.setSingleLine(true); agentTask.setHint("Tell AI what to do on this page…"); agentTask.setTextColor(Color.WHITE); agentTask.setHintTextColor(Color.GRAY);
+        agentBar.addView(agentTask,new LinearLayout.LayoutParams(0,dp(52),1));
+        Button runAgent=button("RUN AI"); Button stopAgent=button("STOP"); agentBar.addView(runAgent); agentBar.addView(stopAgent); browserPanel.addView(agentBar);
+        runAgent.setOnClickListener(v->{String task=agentTask.getText().toString().trim();if(task.isEmpty()){pageStatus.setText("Enter a task first");return;}agentRunning=true;pageStatus.setText("AI agent starting…");agentStep(task,0);});
+        stopAgent.setOnClickListener(v->{agentRunning=false;pageStatus.setText("Agent stopped by user");});
         pageStatus=label("Ready to browse",11,Color.LTGRAY); browserPanel.addView(pageStatus);
         browser=new WebView(this); browser.getSettings().setJavaScriptEnabled(true); browser.getSettings().setDomStorageEnabled(true); browser.setWebViewClient(new WebViewClient(){@Override public void onPageFinished(WebView v,String url){pageStatus.setText("Loaded: "+url);address.setText(url);}}); browser.setWebChromeClient(new WebChromeClient());
         browserPanel.addView(browser,new LinearLayout.LayoutParams(-1,0,1));
