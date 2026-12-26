@@ -6,12 +6,13 @@ PocketPilot AI is a native Android workspace for a local OpenAI-compatible `llam
 - Native chat interface with conversation history during the app session.
 - Connection check against `/v1/models`.
 - Embedded WebView browser with address bar, back, forward and reload.
+- Limited AI browser agent: reads page text and can attempt safe navigation, clicks, text-field filling and scrolling, with a six-step cap and Stop control.
 - “Summarize” reads up to 12,000 characters of visible page text and sends it to the local model.
 - Android image picker can attach/select a local image URI.
 
 ## Important limitations (do not mistake these for implemented features)
 - The current Android chat sends text to the local model. The image picker selects an image but does not transmit image pixels to the model. Actual image understanding requires a vision-capable model and multimodal request support.
-- The browser currently supports normal user-driven navigation and page summarization. It does not yet autonomously click buttons, fill forms, sign in, or publish social posts.
+- Browser-agent actions are experimental and depend on the local model returning valid JSON. The agent does not sign in, submit forms, publish, send, buy, pay, delete, upload or confirm actions; the user must complete those manually. It is not guaranteed to work on every site.
 - Facebook/Instagram publishing is not implemented. Publishing requires a platform-approved integration and the user's explicit authorization.
 - Gemma weights are not packaged in the APK. The user must download a compatible GGUF model separately and run the llama.cpp server in Termux.
 - A successful Gradle build proves compilation, not successful installation or runtime behavior on every phone. Device testing is still required.
