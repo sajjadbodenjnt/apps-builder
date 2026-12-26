@@ -25,7 +25,8 @@ public class MainActivity extends Activity {
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private LinearLayout root, messages;
     private EditText input, endpoint, address;
-    private TextView status, pageStatus, imageStatus;\n    private EditText agentTask;\n    private boolean agentRunning=false;
+    private TextView status, pageStatus, imageStatus;    private EditText agentTask;
+    private boolean agentRunning=false;
     private Button send;
     private ScrollView chatScroll;
     private WebView browser;
