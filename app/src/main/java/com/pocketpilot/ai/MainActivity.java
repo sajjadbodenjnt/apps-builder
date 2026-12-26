@@ -29,7 +29,7 @@ public class MainActivity extends Activity {
     private Button send;
     private ScrollView chatScroll;
     private WebView browser;
-    private View chatPanel, browserPanel;
+    private LinearLayout chatPanel, browserPanel;
     private Uri selectedImage;
     private final JSONArray history = new JSONArray();
     private static final int PICK_IMAGE = 42;
@@ -62,7 +62,7 @@ public class MainActivity extends Activity {
         check.setOnClickListener(v->testConnection());
     }
     private void buildChat() {
-        chatPanel=new LinearLayout(this); ((LinearLayout)chatPanel).setOrientation(1);
+        chatPanel=new LinearLayout(this); chatPanel.setOrientation(1);
         chatScroll=new ScrollView(this); messages=new LinearLayout(this); messages.setOrientation(1); messages.setPadding(dp(2),dp(9),dp(2),dp(9)); chatScroll.addView(messages);
         chatPanel.addView(chatScroll,new LinearLayout.LayoutParams(-1,0,1));
         bubble("Welcome! Start llama.cpp in Termux, test the connection, then chat. Use the Browser tab to open a page and ask AI to summarize its visible text.",false);
